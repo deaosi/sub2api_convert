@@ -1,0 +1,13 @@
+{
+  "name": "sub2api-converter",
+  "version": "1.0.0",
+  "description": "ChatGPT 反代账号 -> sub2api 转换工具",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "cors": "^2.8.5"
+  }
+}

@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>反代账号 → sub2api 转换工具</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #333;
+    --text: #e0e0e0;
+    --text-dim: #888;
+    --accent: #6366f1;
+    --accent-hover: #818cf8;
+    --danger: #ef4444;
+    --success: #22c55e;
+    --warning: #f59e0b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  header {
+    text-align: center;
+    padding: 30px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 30px;
+  }
+  header h1 {
+    font-size: 24px;
+    font-weight: 600;
+    background: linear-gradient(135deg, #6366f1, #a855f7);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header p {
+    color: var(--text-dim);
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  .mode-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    margin-top: 10px;
+    font-weight: 500;
+  }
+  .mode-badge.server { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .mode-badge.local { background: rgba(245,158,11,0.15); color: #fbbf24; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 12px;
+    margin-bottom: 12px;
+    align-items: end;
+  }
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .form-group label {
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  input, textarea, select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+  }
+  textarea {
+    resize: vertical;
+    min-height: 80px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+  .btn-danger:hover { background: var(--danger); color: white; }
+  .btn-edit {
+    background: transparent;
+    color: var(--warning);
+    border: 1px solid var(--warning);
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+  .btn-edit:hover { background: var(--warning); color: #000; }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-success:hover { opacity: 0.9; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 6px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  th {
+    color: var(--text-dim);
+    font-weight: 500;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  td.api-key {
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    color: var(--accent-hover);
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  td.base-url {
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    color: var(--success);
+    max-width: 250px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  td.email {
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    color: #c084fc;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .badge-count { background: rgba(99,102,241,0.2); color: var(--accent-hover); }
+  .output-area { position: relative; }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+  }
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--success);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: transform 0.3s ease;
+    z-index: 999;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { background: var(--danger); }
+  .hint { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+  .batch-input { min-height: 160px; font-size: 12px; }
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-dim);
+  }
+  .empty-state .emoji { font-size: 40px; margin-bottom: 12px; }
+  .edit-row {
+    display: grid;
+    grid-template-columns: 1fr 2fr auto;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .edit-row input { font-size: 12px; padding: 6px 8px; }
+  .edit-row .btn { font-size: 12px; padding: 6px 12px; }
+  .source-info {
+    font-size: 12px;
+    color: var(--text-dim);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    line-height: 1.6;
+  }
+  .source-info code {
+    background: rgba(99,102,241,0.15);
+    color: var(--accent-hover);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 12px;
+  }
+  @media (max-width: 600px) {
+    .form-row { grid-template-columns: 1fr; }
+    .edit-row { grid-template-columns: 1fr; }
+    th, td { padding: 8px 6px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🔄 反代账号 → sub2api 转换工具</h1>
+    <p>支持 Session JSON · AT-only JSON · 反代 API Key 批量转换</p>
+    <span class="mode-badge" id="modeBadge"></span>
+  </header>
+
+  <!-- Session JSON 转换 -->
+  <div class="card">
+    <div class="card-title">
+      <span class="icon" style="background:rgba(239,68,68,0.2);color:#f87171;">🔐</span>
+      Session JSON 转换
+    </div>
+    <div class="source-info">
+      先在浏览器登录 ChatGPT，打开 <code>https://chatgpt.com/api/auth/session</code>，复制页面显示的整段 JSON 粘贴到下方。<br>
+      也支持 <code>AT-only JSON</code>：仅包含 type / access_token / refresh_token 的对象。
+    </div>
+    <div class="form-group">
+      <label>粘贴 Session JSON 或 AT-only JSON</label>
+      <textarea class="batch-input" id="sessionInput" placeholder='{"user":{"email":"xxx@example.com"},"accessToken":"eyJ...","sessionToken":"eyJ..."}&#10;&#10;或 AT-only:&#10;{"type":"codex","access_token":"sk-proj-xxx","refresh_token":"rt_..."}'></textarea>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="parseSession()">🔄 解析转换</button>
+      <button class="btn btn-secondary" onclick="loadSessionExample()">加载示例</button>
+    </div>
+  </div>
+
+  <!-- 手动添加 -->
+  <div class="card">
+    <div class="card-title">
+      <span class="icon" style="background:rgba(99,102,241,0.2);color:#818cf8;">✏️</span>
+      手动添加反代账号
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>API Key</label>
+        <input type="text" id="apiKey" placeholder="sk-proj-xxxxxx" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>BaseURL (反代地址)</label>
+        <input type="text" id="baseUrl" placeholder="https://proxy.example.com" autocomplete="off">
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="addAccount()">➕ 添加</button>
+      <button class="btn btn-secondary" onclick="clearFields()">清空输入</button>
+    </div>
+  </div>
+
+  <!-- 批量导入 -->
+  <div class="card">
+    <div class="card-title">
+      <span class="icon" style="background:rgba(168,85,247,0.2);color:#c084fc;">📋</span>
+      批量导入
+    </div>
+    <div class="form-group">
+      <label>粘贴账号列表（每行一个，格式：API_KEY|BASE_URL）</label>
+      <textarea class="batch-input" id="batchInput" placeholder="sk-proj-abc123|https://proxy1.example.com&#10;sk-proj-def456|https://proxy2.example.com&#10;sk-proj-ghi789|https://proxy3.example.com"></textarea>
+      <div class="hint">支持分隔符：| 、空格、Tab、逗号</div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="batchImport()">📥 批量导入</button>
+      <button class="btn btn-secondary" onclick="loadExample()">加载示例</button>
+    </div>
+  </div>
+
+  <!-- 账号列表 -->
+  <div class="card">
+    <div class="card-title">
+      <span class="icon" style="background:rgba(34,197,94,0.2);color:#4ade80;">📦</span>
+      账号列表
+      <span class="badge badge-count" id="accountCount">0 个</span>
+    </div>
+    <div id="accountTable">
+      <div class="empty-state" id="emptyState">
+        <div class="emoji">📭</div>
+        <div>还没有添加账号，请通过 Session 转换、手动添加或批量导入</div>
+      </div>
+      <table id="tableBody" style="display:none;">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>邮箱</th>
+            <th>API Key</th>
+            <th>BaseURL</th>
+            <th style="width:160px;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="accountList"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 导出 -->
+  <div class="card">
+    <div class="card-title">
+      <span class="icon" style="background:rgba(245,158,11,0.2);color:#fbbf24;">📤</span>
+      导出结果
+    </div>
+    <div class="form-group">
+      <label>输出格式</label>
+      <select id="outputFormat" onchange="updateOutput()">
+        <option value="sub2api">sub2api 导入格式 (JSON)</option>
+        <option value="raw">原始 JSON 字符串</option>
+        <option value="txt">TXT 文本格式</option>
+      </select>
+    </div>
+    <div class="output-area" style="margin-top:16px;">
+      <button class="btn btn-sm btn-secondary copy-btn" onclick="copyOutput()">📋 复制</button>
+      <textarea id="outputArea" readonly style="width:100%;min-height:200px;"></textarea>
+    </div>
+    <div class="actions">
+      <button class="btn btn-success" onclick="downloadOutput()">💾 下载文件</button>
+      <button class="btn btn-secondary" onclick="clearAll()">🗑️ 清空全部</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== 全局状态 ==========
+let accounts = [];
+let isServerMode = false;
+
+// ========== JWT 解码 (纯前端，无需库) ==========
+function jwtDecode(token) {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const payload = parts[1];
+    // 补 base64 padding
+    let base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4) base64 += '=';
+    const json = decodeURIComponent(atob(base64).split('').map(c =>
+      '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
+    ).join(''));
+    return JSON.parse(json);
+  } catch (e) {
+    return null;
+  }
+}
+
+// ========== 初始化 ==========
+async function init() {
+  try {
+    const res = await fetch('/api/accounts');
+    if (res.ok) {
+      isServerMode = true;
+      const data = await res.json();
+      accounts = data;
+      renderAccounts();
+      updateOutput();
+      setMode('server');
+      return;
+    }
+  } catch (e) { /* 非服务器模式 */ }
+  setMode('local');
+  updateOutput();
+}
+
+function setMode(mode) {
+  const badge = document.getElementById('modeBadge');
+  if (mode === 'server') {
+    badge.className = 'mode-badge server';
+    badge.textContent = '🟢 服务器模式 (数据持久化)';
+  } else {
+    badge.className = 'mode-badge local';
+    badge.textContent = '🟡 本地模式 (刷新丢失)';
+  }
+}
+
+// ========== Session JSON 解析 ==========
+async function parseSession() {
+  const text = document.getElementById('sessionInput').value.trim();
+  if (!text) { showToast('❌ 请粘贴 Session JSON', true); return; }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    showToast('❌ JSON 格式错误，请检查后重试', true);
+    return;
+  }
+
+  let newAccounts = [];
+
+  // 判断是 Session JSON 还是 AT-only JSON
+  if (parsed.accessToken || parsed.access_token) {
+    // 提取 email
+    let email = '';
+    if (parsed.user && parsed.user.email) {
+      email = parsed.user.email;
+    } else if (parsed.email) {
+      email = parsed.email;
+    } else if (parsed.type === 'codex' && parsed.refresh_token) {
+      // AT-only: 从 refresh_token (JWT) 解析 email
+      const jwtPayload = jwtDecode(parsed.refresh_token);
+      if (jwtPayload && jwtPayload.email) {
+        email = jwtPayload.email;
+      } else {
+        email = '(未知)';
+      }
+    }
+
+    // 提取 apiKey — 支持多种字段名
+    let apiKey = parsed.accessToken || parsed.access_token || '';
+
+    // 如果是 refresh_token 形式的 AT-only，需要从 JWT 中提取或生成
+    if (!apiKey && parsed.refresh_token) {
+      // 从 refresh_token JWT 中尝试提取
+      const jwtPayload = jwtDecode(parsed.refresh_token);
+      if (jwtPayload && jwtPayload.token) {
+        apiKey = jwtPayload.token;
+      }
+    }
+
+    if (!apiKey) {
+      showToast('❌ 未找到 accessToken / access_token', true);
+      return;
+    }
+
+    // 判断是否是 OpenAI API Key 格式
+    let isApiKey = apiKey.startsWith('sk-') || apiKey.startsWith('sk-proj-');
+
+    if (isApiKey) {
+      // 假设是反代场景，baseURL 默认为 OpenAI 官方
+      // 用户可以后续手动修改
+      newAccounts.push({
+        id: '',
+        email: email || '(未知)',
+        apiKey: apiKey,
+        baseUrl: 'https://api.openai.com/v1',
+        _temp: true  // 标记为待编辑
+      });
+    } else {
+      // 这是 ChatGPT session token，不是 API key
+      // 提示用户需要的是 API Key 格式
+      showToast('⚠️ 此 accessToken 是 ChatGPT session token，不是 API Key。需要反代 API Key 格式(sk-xxx)，请手动添加。', true);
+      return;
+    }
+  } else if (parsed.type && (parsed.access_token || parsed.refresh_token)) {
+    // AT-only JSON 但没有 access_token 字段，尝试 refresh_token
+    let email = '';
+    if (parsed.refresh_token) {
+      const jwtPayload = jwtDecode(parsed.refresh_token);
+      if (jwtPayload && jwtPayload.email) {
+        email = jwtPayload.email;
+      }
+    }
+    showToast('⚠️ 未找到有效的 access_token，请检查 JSON 格式。', true);
+    return;
+  } else {
+    showToast('❌ 无法识别的 JSON 格式，请确认包含 accessToken 或 access_token', true);
+    return;
+  }
+
+  // 添加到列表
+  accounts = accounts.concat(newAccounts);
+  renderAccounts();
+  updateOutput();
+  document.getElementById('sessionInput').value = '';
+
+  if (isServerMode) {
+    try {
+      for (const acc of newAccounts) {
+        await fetch('/api/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey: acc.apiKey, baseUrl: acc.baseUrl })
+        });
+      }
+    } catch (e) {}
+  }
+
+  showToast(`✅ 解析成功，添加 ${newAccounts.length} 个账号`);
+}
+
+function loadSessionExample() {
+  document.getElementById('sessionInput').value =
+    '{"user":{"email":"mark@example.com"},"accessToken":"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.xxx","sessionToken":"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.yyy"}';
+}
+
+// ========== 手动添加 ==========
+async function addAccount() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  let baseUrl = document.getElementById('baseUrl').value.trim();
+
+  if (!apiKey) { showToast('❌ 请输入 API Key', true); return; }
+  if (!baseUrl) {
+    showToast('❌ 请输入 BaseURL', true);
+    return;
+  }
+  if (!baseUrl.endsWith('/v1')) {
+    baseUrl = baseUrl.replace(/\/+$/, '') + '/v1';
+  }
+
+  if (isServerMode) {
+    try {
+      const res = await fetch('/api/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey, baseUrl })
+      });
+      if (!res.ok) { showToast('❌ 添加失败', true); return; }
+      const data = await res.json();
+      accounts.unshift(data);
+    } catch (e) { showToast('❌ 网络错误', true); return; }
+  } else {
+    accounts.push({ apiKey, baseUrl, email: '' });
+  }
+
+  renderAccounts();
+  updateOutput();
+  clearFields();
+  showToast('✅ 账号已添加');
+}
+
+function clearFields() {
+  document.getElementById('apiKey').value = '';
+  document.getElementById('baseUrl').value = '';
+  document.getElementById('apiKey').focus();
+}
+
+// ========== 批量导入 ==========
+async function batchImport() {
+  const text = document.getElementById('batchInput').value.trim();
+  if (!text) { showToast('❌ 请输入账号列表', true); return; }
+
+  const lines = text.split('\n').filter(l => l.trim());
+
+  if (isServerMode) {
+    try {
+      const res = await fetch('/api/accounts/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lines })
+      });
+      if (!res.ok) { showToast('❌ 导入失败', true); return; }
+      const data = await res.json();
+      const res2 = await fetch('/api/accounts');
+      accounts = await res2.json();
+      renderAccounts();
+      updateOutput();
+      document.getElementById('batchInput').value = '';
+      showToast(`✅ ${data.message}`);
+    } catch (e) { showToast('❌ 网络错误', true); return; }
+  } else {
+    let count = 0;
+    lines.forEach(line => {
+      line = line.trim();
+      if (!line || line.startsWith('#')) return;
+      let parts = line.split('|');
+      if (parts.length < 2) parts = line.split(/\s+/);
+      if (parts.length < 2) parts = line.split('\t');
+      if (parts.length < 2) parts = line.split(',');
+      if (parts.length >= 2) {
+        let ak = parts[0].trim();
+        let bu = parts[1].trim();
+        if (!ak || !bu) return;
+        if (!bu.endsWith('/v1')) bu = bu.replace(/\/+$/, '') + '/v1';
+        accounts.push({ apiKey: ak, baseUrl: bu, email: '' });
+        count++;
+      }
+    });
+    renderAccounts();
+    updateOutput();
+    document.getElementById('batchInput').value = '';
+    showToast(`✅ 成功导入 ${count} 个账号`);
+  }
+}
+
+function loadExample() {
+  document.getElementById('batchInput').value =
+    'sk-proj-abc123def456|https://proxy1.example.com\n' +
+    'sk-proj-xyz789ghi012|https://proxy2.example.com\n' +
+    'sk-proj-mono345pqr678|https://proxy3.example.com';
+}
+
+// ========== 渲染列表 ==========
+function renderAccounts() {
+  const tbody = document.getElementById('accountList');
+  const table = document.getElementById('tableBody');
+  const empty = document.getElementById('emptyState');
+  const countEl = document.getElementById('accountCount');
+
+  countEl.textContent = accounts.length + ' 个';
+
+  if (accounts.length === 0) {
+    table.style.display = 'none';
+    empty.style.display = 'block';
+    return;
+  }
+
+  empty.style.display = 'none';
+  table.style.display = 'table';
+
+  tbody.innerHTML = accounts.map((acc, i) => {
+    const id = acc.id || i;
+    const maskedKey = acc.apiKey.length > 16
+      ? acc.apiKey.slice(0, 8) + '****' + acc.apiKey.slice(-4)
+      : acc.apiKey;
+    const emailDisplay = acc.email || acc._email || '(无)';
+    return `
+      <tr>
+        <td>${i + 1}</td>
+        <td class="email" title="${esc(emailDisplay)}">${esc(emailDisplay)}</td>
+        <td class="api-key" title="${esc(acc.apiKey)}">${maskedKey}</td>
+        <td class="base-url" title="${esc(acc.baseUrl)}">${esc(acc.baseUrl)}</td>
+        <td>
+          <button class="btn btn-edit btn-sm" onclick="toggleEdit(${i})">编辑</button>
+          <button class="btn btn-danger btn-sm" onclick="removeAccount(${i})">删除</button>
+          <div id="edit-${i}" style="display:none;" class="edit-row">
+            <input type="text" id="edit-key-${i}" value="${esc(acc.apiKey)}" placeholder="API Key">
+            <input type="text" id="edit-url-${i}" value="${esc(acc.baseUrl)}" placeholder="BaseURL">
+            <div style="display:flex;gap:4px;">
+              <button class="btn btn-primary btn-sm" onclick="saveEdit(${i})">保存</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleEdit(${i})">取消</button>
+            </div>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function toggleEdit(index) {
+  const el = document.getElementById(`edit-${index}`);
+  el.style.display = el.style.display === 'none' ? 'grid' : 'none';
+}
+
+async function saveEdit(index) {
+  const keyInput = document.getElementById(`edit-key-${index}`);
+  const urlInput = document.getElementById(`edit-url-${index}`);
+  const apiKey = keyInput.value.trim();
+  let baseUrl = urlInput.value.trim();
+
+  if (!apiKey || !baseUrl) { showToast('❌ 不能为空', true); return; }
+  if (!baseUrl.endsWith('/v1')) baseUrl = baseUrl.replace(/\/+$/, '') + '/v1';
+
+  if (isServerMode) {
+    const acc = accounts[index];
+    const id = acc.id;
+    try {
+      const res = await fetch(`/api/accounts/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey, baseUrl })
+      });
+      if (!res.ok) { showToast('❌ 更新失败', true); return; }
+    } catch (e) { showToast('❌ 网络错误', true); return; }
+  }
+
+  accounts[index].apiKey = apiKey;
+  accounts[index].baseUrl = baseUrl;
+  renderAccounts();
+  updateOutput();
+  showToast('✅ 已更新');
+}
+
+async function removeAccount(index) {
+  const acc = accounts[index];
+  if (!confirm(`确定删除账号 ${acc.apiKey.slice(0, 8)}... 吗？`)) return;
+
+  if (isServerMode) {
+    const id = acc.id;
+    try {
+      const res = await fetch(`/api/accounts/${id}`, { method: 'DELETE' });
+      if (!res.ok) { showToast('❌ 删除失败', true); return; }
+    } catch (e) { showToast('❌ 网络错误', true); return; }
+  }
+
+  accounts.splice(index, 1);
+  renderAccounts();
+  updateOutput();
+  showToast('✅ 已删除');
+}
+
+async function clearAll() {
+  if (accounts.length === 0) return;
+  if (!confirm(`确定清空全部 ${accounts.length} 个账号？`)) return;
+
+  if (isServerMode) {
+    try {
+      const res = await fetch('/api/accounts', { method: 'DELETE' });
+      if (!res.ok) { showToast('❌ 清空失败', true); return; }
+      const data = await res.json();
+      showToast(`✅ ${data.message}`);
+    } catch (e) { showToast('❌ 网络错误', true); return; }
+    accounts = [];
+  } else {
+    accounts = [];
+    showToast('✅ 已清空');
+  }
+
+  renderAccounts();
+  updateOutput();
+}
+
+// ========== 导出 ==========
+async function updateOutput() {
+  const format = document.getElementById('outputFormat').value;
+  const area = document.getElementById('outputArea');
+
+  if (accounts.length === 0) {
+    area.value = '// 暂无账号数据';
+    return;
+  }
+
+  // 服务器模式下从 API 获取最新导出
+  if (isServerMode && format === 'sub2api') {
+    try {
+      const res = await fetch('/api/export');
+      if (res.ok) {
+        const data = await res.json();
+        area.value = JSON.stringify(data, null, 2);
+        return;
+      }
+    } catch (e) {}
+  }
+
+  const result = accounts.map(acc => ({
+    platform: 'openai',
+    credentials: {
+      apiKey: acc.apiKey,
+      baseURL: acc.baseUrl
+    }
+  }));
+
+  if (format === 'sub2api' || format === 'raw') {
+    area.value = JSON.stringify(result, null, 2);
+  } else if (format === 'txt') {
+    area.value = result.map((acc, i) =>
+      `${i + 1}. platform: ${acc.platform}\n   apiKey: ${acc.credentials.apiKey}\n   baseURL: ${acc.credentials.baseURL}`
+    ).join('\n\n');
+  }
+}
+
+function copyOutput() {
+  const text = document.getElementById('outputArea').value;
+  if (!text || text.startsWith('//')) { showToast('❌ 暂无数据可复制', true); return; }
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('✅ 已复制到剪贴板');
+  }).catch(() => {
+    document.getElementById('outputArea').select();
+    document.execCommand('copy');
+    showToast('✅ 已复制');
+  });
+}
+
+function downloadOutput() {
+  const text = document.getElementById('outputArea').value;
+  if (!text || text.startsWith('//')) { showToast('❌ 暂无数据可导出', true); return; }
+
+  if (isServerMode) {
+    window.location.href = '/api/export-download';
+    return;
+  }
+
+  const format = document.getElementById('outputFormat').value;
+  const ext = format === 'txt' ? '.txt' : '.json';
+  const mime = format === 'txt' ? 'text/plain' : 'application/json';
+  const blob = new Blob([text], { type: mime + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sub2api_export${ext}`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✅ 文件已下载');
+}
+
+// ========== 工具函数 ==========
+function esc(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError ? ' error' : '');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// 回车快捷键
+document.getElementById('apiKey').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('baseUrl').focus();
+});
+document.getElementById('baseUrl').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addAccount();
+});
+
+// 启动
+init();
+</script>
+
+</body>
+</html>
